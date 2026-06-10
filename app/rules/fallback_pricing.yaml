@@ -1,0 +1,61 @@
+# Fallback pricing tables — used by TripEngine when a real price quote isn't
+# available (no Duffel offer, non-EUR offer dropped, ground transport, etc.).
+#
+# Europe-skewed mid-2026 estimates. Per person, BEFORE per-profile
+# adjustments (price_adj in trip_profiles.yaml). Keep these conservative
+# rather than aggressive — the goal is differentiated tradeoffs in strategy
+# previews, not airline-grade accuracy. Real numbers come from Duffel.
+#
+# Units: euros (transport, hotels, daily); km/h (speed); minutes (overhead).
+# Tier names match Destination.tier mapping in trip_engine.
+
+# € per km per person, by transport mode
+price_per_km:
+  flight: 0.15
+  train:  0.12
+  bus:    0.06
+  car:    0.10
+  ferry:  0.08
+
+# km/h door-to-door average (includes airport handover time for flights)
+speed_kmh:
+  flight: 600
+  train:  110
+  bus:     70
+  car:     80
+  ferry:   30
+
+# Minutes of fixed overhead per segment (security, boarding, etc.)
+mode_overhead_min:
+  flight: 90
+  train:  15
+  bus:    10
+  car:     5
+  ferry:  30
+
+# € per night per person, before profile price_adj
+hotel_per_night:
+  budget:  60
+  mid:    110
+  comfort: 200
+  premium: 400
+
+# Comfort score 1-5 per tier (used for tradeoff narration)
+comfort_by_tier:
+  budget:  2
+  mid:     3
+  comfort: 4
+  premium: 5
+
+# € per person per day
+daily_food:
+  budget:  25
+  mid:     50
+  comfort: 80
+  premium: 150
+
+daily_activities:
+  budget:  15
+  mid:     30
+  comfort: 60
+  premium: 120

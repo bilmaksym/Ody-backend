@@ -1,0 +1,123 @@
+# Trip profiles — per-travel-style preference rules.
+#
+# These are loaded into TripState.context.preferences on trip creation and
+# read by TripEngine (price adjustments, comfort floors, transfer caps) and
+# by StrategyPlanner (transport preferences, strategy labels). The LLM
+# *reads* these as context — it does not compute them.
+#
+# Adding a new profile (e.g. "couple"): add a top-level entry here, no code
+# changes. TripEngine and discovery_schema already iterate over the loaded
+# profiles dict, not a hardcoded list.
+#
+# Field reference:
+#   hotel.*           — preference signals + scoring deltas for hotel pick
+#   pace.*            — transfer caps + late-arrival tolerance
+#   transport.*       — mode preferences (e.g. business prefers business class)
+#   strategy_labels   — UI labels for the 3 strategy variants
+#   price_adj         — multiplier applied to transport+hotel costs
+#                       (family >1: family rooms cost more; friends <1: groups split apartments)
+#   comfort_floor     — minimum comfort score the "economy" strategy may carry
+
+family:
+  hotel:
+    family_rooms: true
+    breakfast_preferred: true
+    kitchenette_bonus: true
+    high_noise_risk_penalty: true
+    safety_weight: high
+    scoring:
+      family_room: 20
+      breakfast: 10
+      kitchenette: 8
+      rating_above_8_5: 15
+      near_transport: 8
+      nightlife_area: -12
+      shared_bathroom: -25
+  pace:
+    max_transfers_per_day: 1
+    avoid_late_arrivals: true
+    rest_time_required: true
+    max_transfers_total: 2
+  transport:
+    prefer_direct_routes: true
+    avoid_tight_connections: true
+  strategy_labels:
+    economy: "Семейный эконом"
+    express: "Оптимальный"
+    comfort: "Семейный комфорт"
+  price_adj: 1.10        # семейные номера дороже
+  comfort_floor: 3       # экономный вариант для семьи не ниже 3 звёзд
+
+business:
+  hotel:
+    near_business_district: true
+    desk_in_room: true
+    early_breakfast: true
+    unstable_wifi_penalty: high
+    scoring:
+      near_business_district: 20
+      desk_in_room: 10
+      early_breakfast: 8
+      airport_transfer: 10
+      unstable_wifi: -30
+  pace:
+    tight_schedule: true
+    airport_transfer_preferred: true
+    max_transfers_total: 1
+  transport:
+    prefer_business_class: true
+    lounge_access_bonus: true
+  strategy_labels:
+    economy: "Стандарт"
+    express: "Бизнес"
+    comfort: "Бизнес-премиум"
+  price_adj: 1.20        # бизнес-отели дороже
+  comfort_floor: 3
+
+friends:
+  hotel:
+    apartment_preferred: true
+    central_location: true
+    nightlife_nearby: true
+    multiple_beds: true
+    scoring:
+      apartment: 15
+      central_location: 15
+      nightlife_nearby: 8
+      multiple_beds: 12
+      strict_quiet_policy: -8
+  pace:
+    flexible: true
+    group_activities: true
+    max_transfers_total: 3
+  transport:
+    group_discount: true
+  strategy_labels:
+    economy: "Бюджетный"
+    express: "Активный"
+    comfort: "Премиум-группа"
+  price_adj: 0.88        # апартаменты и групповые скидки дешевле на человека
+  comfort_floor: 2
+
+solo:
+  hotel:
+    boutique_preferred: true
+    social_common_areas: true
+    safety_weight: medium
+    scoring:
+      boutique: 10
+      social_common_areas: 10
+      safety: 8
+      local_neighborhood: 8
+  pace:
+    fully_flexible: true
+    local_experience: true
+    max_transfers_total: 4
+  transport:
+    local_transport_preferred: true
+  strategy_labels:
+    economy: "Бэкпэкер"
+    express: "Насыщенный"
+    comfort: "Бутик-маршрут"
+  price_adj: 0.80        # одноместные номера и хостелы дешевле
+  comfort_floor: 2

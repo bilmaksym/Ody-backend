@@ -1,0 +1,140 @@
+# Strategy definitions — what "express", "economy", "comfort" mean to the
+# system as data. Each strategy is a separate objective + constraint set +
+# scoring weights that TripEngine uses to assemble a route from the
+# StrategyPlanner's skeleton.
+#
+# ORDER MATTERS. The order entries appear in this file is the order they
+# appear in API responses and in the UI. Existing UI shows economy →
+# express → comfort, which is what's here.
+#
+# Adding a 4th strategy (e.g. "adventure"): append an entry below — no code
+# changes, no LLM-prompt rewrite. The system_prompt for StrategyPlanner is
+# generated from this file at runtime.
+#
+# Field reference:
+#   key                      — stable id used in URLs and DB rows (lowercase ascii)
+#   label_ru                 — fallback Russian label when profile.strategy_labels
+#                              doesn't override per trip type
+#   planner_hint             — one-sentence Russian description handed to the
+#                              LLM as part of its system prompt. This is how
+#                              the planner "knows what economy means" without
+#                              the description being burned into Python code.
+#   baseline                 — set true on the single strategy that tradeoffs
+#                              are computed RELATIVE TO ("saves vs comfort").
+#                              Exactly one strategy should be the baseline.
+#   objective                — minimize_total_price | minimize_total_duration |
+#                              maximize_comfort | balanced
+#   constraints              — hard cuts: max_transfers, cabin floor, etc.
+#                              A strategy violating these is marked feasible=false.
+#   preferred_modes          — transport modes the planner prefers (LLM hint)
+#   acceptable_modes         — broader allow-list when preferred isn't available
+#   cabin_class              — Duffel cabin to request (economy|premium_economy|
+#                              business|first). Business profile may upgrade this.
+#   hotel_tier_preference    — budget | mid | comfort | premium
+#   score_weights            — per-segment offer ranking; sum should be ~1.0.
+#                              Components: price, duration, transfers, departure_time,
+#                              carrier_rating, cabin_match.
+
+- key: economy
+  label_ru: "Экономно"
+  priority_label_ru: "Приоритет: бюджет"
+  planner_hint: >-
+    Лучшая цена; bus/train где возможно, ВЫБИРАЙ ИЗ tier 1-2 destinations в меню;
+    обычно 1-2 города в одной стране; меньше transfers.
+  baseline: false
+  # Per-strategy destination filter — narrows the candidate pool BEFORE the
+  # planner sees it. Without these filters the planner gets one big menu
+  # and 3 strategies end up choosing similar cities. Filters guarantee
+  # contrast: economy from cheap destinations, comfort from premium, etc.
+  destination_filter:
+    max_tier: 2              # cheap only — Burgas, Plovdiv, Krakow, not Zurich
+    max_destinations: 2      # 1-2 stay-points keeps the route compact
+    same_country_bonus: true # planner is nudged to keep all stays in one country
+  experience_profile:
+    accommodation_style_ru: "Хостел или апартаменты, неcentral район"
+    food_style_ru: "Уличная еда, рынки, бистро"
+    activity_style_ru: "Бесплатные музеи, прогулки, парки"
+    pace_ru: "Спокойный, по бюджету"
+    daily_food_ratio: 0.6      # 60% от базовой ставки food/день
+    daily_activities_ratio: 0.5
+  objective: minimize_total_price
+  constraints:
+    max_transfers: 3
+  preferred_modes: [bus, train, flight]
+  acceptable_modes: [flight, train, bus, ferry]
+  cabin_class: economy
+  hotel_tier_preference: budget
+  score_weights:
+    price: 0.70
+    duration: 0.15
+    transfers: 0.10
+    departure_time: 0.05
+
+- key: express
+  label_ru: "Экспресс"
+  priority_label_ru: "Приоритет: время"
+  planner_hint: >-
+    Приоритет — скорость и минимум суеты в пути. Прямой рейс или 1 короткая
+    пересадка. 1-2 stay-точки максимум: лучше 1 город с насыщенной программой,
+    чем перегон между тремя.
+  baseline: false
+  destination_filter:
+    # Only cities with a real airport (or a nearby hub) — otherwise we can't
+    # promise a direct flight from origin.
+    has_airport_required: true
+    max_destinations: 2
+    # Tier doesn't matter for "fast" — what matters is direct reachability.
+  experience_profile:
+    accommodation_style_ru: "Отель 3★ в центре или рядом с аэропортом"
+    food_style_ru: "Кафе, casual рестораны"
+    activity_style_ru: "Главные достопримечательности, билеты skip-line"
+    pace_ru: "Насыщенный, 3-4 активности в день"
+    daily_food_ratio: 1.0      # базовая ставка
+    daily_activities_ratio: 1.1
+  objective: minimize_total_duration
+  constraints:
+    max_transfers: 1
+    max_total_duration_h: 24
+  preferred_modes: [flight, train]
+  acceptable_modes: [flight, train, bus]
+  cabin_class: economy
+  hotel_tier_preference: mid
+  score_weights:
+    price: 0.20
+    duration: 0.55
+    transfers: 0.15
+    departure_time: 0.10
+
+- key: comfort
+  label_ru: "Комфортно"
+  priority_label_ru: "Приоритет: комфорт"
+  planner_hint: >-
+    Медленный темп, без суеты; flight + 1-2 базы на много ночей;
+    ПРЕДПОЧИТАЙ tier 3-5 destinations; min transfers.
+  baseline: true                # tradeoffs are computed relative to this
+  destination_filter:
+    min_tier: 3                 # premium only — Capri, Zurich, Santorini
+    max_destinations: 2         # 1-2 bases for slow travel
+    has_airport_required: true  # comfort travellers want a direct flight
+  experience_profile:
+    accommodation_style_ru: "Бутик-отель 4★ в премиум-локации"
+    food_style_ru: "Refined dining, рекомендованные критиками рестораны"
+    activity_style_ru: "Частный гид, дегустации, spa, эксклюзив"
+    pace_ru: "Медленный, 1-2 активности в день"
+    daily_food_ratio: 1.6
+    daily_activities_ratio: 1.5
+  objective: maximize_comfort
+  constraints:
+    max_transfers: 1
+    direct_flights_preferred: true
+  preferred_modes: [flight, train]
+  acceptable_modes: [flight, train]
+  cabin_class: economy        # base; business profile overrides to "business" at runtime
+  hotel_tier_preference: comfort
+  score_weights:
+    price: 0.20
+    duration: 0.25
+    transfers: 0.10
+    cabin_match: 0.20
+    carrier_rating: 0.15
+    departure_time: 0.10
